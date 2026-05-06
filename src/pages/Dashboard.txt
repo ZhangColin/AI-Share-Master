@@ -1,0 +1,196 @@
+
+  const hasPositions = positions.length > 0
+  const hasWatchlist = watchlist.length > 0
+  const hasSignals = signals.length > 0
+
+  /* ═══════════════════════════════════════════════════════
+     APP 内通知中心 — 基于开关设置的真实提醒功能
+     ═══════════════════════════════════════════════════════ */
+
+  interface AppNotif {
+    id: string;
+    type: 'signal' | 'opportunity' | 'portfolio' | 'price' | 'summary';
+    title: string;
+    message: string;
+  }
+
+  const [notifs, setNotifs] = useState<AppNotif[]>([]);
+
+  useEffect(() => {
+    const settingsNotif = settings.notifications ?? {};
+    const next: AppNotif[] = [];
+    const today = new Date().toISOString().slice(0, 10);
+
+    // 已Dismiss的通知ID（24小时内有效）
+    const dismissedRaw = localStorage.getItem('zhitou_dismissed');
+    const dismissed: Record<string, string> = dismissedRaw ? JSON.parse(dismissedRaw) : {};
+    const isDismissed = (id: string) => dismissed[id] === today;
+    const markDismissed = (id: string) => {
+      dismissed[id] = today;
+      localStorage.setItem('zhitou_dismissed', JSON.stringify(dismissed));
+    };
+
+    // 1. AI信号推送 — 24h内新增pending信号
+    if (settingsNotif.signalPush !== false) {
+      const recentSignals = signals.filter((s) => {
+        if (s.result !== 'pending') return false;
+        if (!s.createdAt) return false;
+        const hours = (Date.now() - new Date(s.createdAt).getTime()) / 3600000;
+        return hours <= 24;
+      });
+      recentSignals.slice(0, 2).forEach((s) => {
+        const id = `sig_${s.id}`;
+        if (!isDismissed(id)) {
+          next.push({
+            id, type: 'signal',
+            title: 'AI 信号提醒',
+            message: `${s.name} 触发${s.type === 'buy' ? '买入' : s.type === 'sell' ? '卖出' : s.type === 'add_position' ? '补仓' : '机会'}信号（置信度 ${s.confidence}%）`,
+          });
+        }
+      });
+    }
+
+    // 2. 机会提醒 — watchlist 中涨幅 > 5%
+    if (settingsNotif.opportunityAlert !== false) {
+      const opportunities = watchlist.filter((w) => {
+        const q = wlQuotes[w.symbol];
+        return q && q.changePercent > 5;
+      });
+      opportunities.slice(0, 2).forEach((w) => {
+        const q = wlQuotes[w.symbol];
+        const id = `opp_${w.symbol}`;
+        if (!isDismissed(id) && q) {
+          next.push({
+            id, type: 'opportunity',
+            title: '机会提醒',
+            message: `${w.name} 大涨 +${formatPercent(q.changePercent)}，可关注`,
+          });
+        }
+      });
+    }
+
+    // 3. 持仓异动 — 持仓盈亏较上次快照变化 > 5%
+    if (settingsNotif.portfolioChange !== false && positions.length > 0) {
+      const snapshotRaw = localStorage.getItem('zhitou_pnl_snapshot');
+      const snapshot: Record<string, number> = snapshotRaw ? JSON.parse(snapshotRaw) : {};
+      positions.forEach((p) => {
+        const rtPrice = pfQuotes[p.symbol]?.price || p.avgCost;
+        const pnlPct = p.avgCost > 0 ? ((rtPrice - p.avgCost) / p.avgCost) * 100 : 0;
+        const lastPnlPct = snapshot[p.symbol] ?? 0;
+        const delta = Math.abs(pnlPct - lastPnlPct);
+        if (delta > 5) {
+          const id = `port_${p.symbol}`;
+          if (!isDismissed(id)) {
+            next.push({
+              id, type: 'portfolio',
+              title: '持仓异动',
+              message: `${p.name} 盈亏较上次变动 ${delta >= 0 ? '+' : ''}${formatPercent(delta)}，当前 ${pnlPct >= 0 ? '+' : ''}${formatPercent(pnlPct)}`,
+            });
+          }
+        }
+      });
+      // 更新快照
+      const newSnapshot: Record<string, number> = {};
+      positions.forEach((p) => {
+        const rtPrice = pfQuotes[p.symbol]?.price || p.avgCost;
+        newSnapshot[p.symbol] = p.avgCost > 0 ? ((rtPrice - p.avgCost) / p.avgCost) * 100 : 0;
+      });
+      localStorage.setItem('zhitou_pnl_snapshot', JSON.stringify(newSnapshot));
+    }
+
+    // 4. 价格预警 — watchlist/positions 中 |涨跌幅| > 7%
+    if (settingsNotif.priceWarning !== false) {
+      const allSymbols = [...new Set([...wlSymbols, ...pfSymbols])];
+      const allQuotes = { ...wlQuotes, ...pfQuotes };
+      allSymbols.forEach((sym) => {
+        const q = allQuotes[sym];
+        if (q && Math.abs(q.changePercent) > 7) {
+          const id = `price_${sym}`;
+          if (!isDismissed(id)) {
+            next.push({
+              id, type: 'price',
+              title: '价格预警',
+              message: `${q.name || sym} 剧烈波动 ${q.changePercent >= 0 ? '+' : ''}${formatPercent(q.changePercent)}`,
+            });
+          }
+        }
+      });
+    }
+
+    // 5. 每日摘要 — 每天首次打开显示
+    if (settingsNotif.dailySummary !== false) {
+      const lastSummary = localStorage.getItem('zhitou_last_summary');
+      if (lastSummary !== today && positions.length > 0) {
+        const id = `summary_${today}`;
+        if (!isDismissed(id)) {
+          const totalPnl = assetSummary ? assetSummary.totalPnl : 0;
+          next.push({
+            id, type: 'summary',
+            title: '每日持仓摘要',
+            message: `今日持仓 ${positions.length} 只，总盈亏 ${totalPnl >= 0 ? '+' : ''}¥${formatPriceNoSymbol(Math.abs(totalPnl))}（${assetSummary ? formatPercent(assetSummary.pnlPercent) : '0.00%'}）`,
+          });
+        }
+        localStorage.setItem('zhitou_last_summary', today);
+      }
+    }
+
+    setNotifs(next.slice(0, 5)); // 最多显示5条
+  }, [signals, watchlist, positions, wlQuotes, pfQuotes, settings, assetSummary, wlSymbols, pfSymbols]);
+
+  const dismissNotif = (id: string) => {
+    const dismissedRaw = localStorage.getItem('zhitou_dismissed');
+    const dismissed: Record<string, string> = dismissedRaw ? JSON.parse(dismissedRaw) : {};
+    dismissed[id] = new Date().toISOString().slice(0, 10);
+    localStorage.setItem('zhitou_dismissed', JSON.stringify(dismissed));
+    setNotifs((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  /* ─── 历史持仓市值走势（基于真实K线+交易记录） ─── */
+  const [historyData, setHistoryData] = useState<{ date: string; value: number }[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setHistoryLoading(true)
+      const data = await calcHistoricalPortfolioValue(positions, trades, 30)
+      if (!cancelled) {
+        setHistoryData(data)
+        setHistoryLoading(false)
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [positions, trades])
+
+  /* ─── 持仓盈亏走势图表（真实历史市值） ─── */
+  const portfolioChartData = useMemo(() => {
+    if (historyData.length > 0) {
+      return historyData.map((d) => ({ date: d.date.slice(5).replace('-', '/'), value: d.value }))
+    }
+    // 无数据回退：零基线
+    const data = []
+    for (let i = 30; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i)
+      data.push({ date: `${d.getMonth() + 1}/${d.getDate()}`, value: 0 })
+    }
+    return data
+  }, [historyData])
+
+  /* ─── 总资产趋势（与持仓走势一致，真实历史市值） ─── */
+  const assetTrendData = useMemo(() => {
+    if (historyData.length > 0) {
+      return historyData.map((d) => ({ time: d.date.slice(5).replace('-', '/'), value: d.value }))
+    }
+    const data = []
+    const baseValue = assetSummary ? assetSummary.totalValue : 0
+    for (let i = 30; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i)
+      data.push({ time: `${d.getMonth() + 1}/${d.getDate()}`, value: baseValue })
+    }
+    return data
+  }, [historyData, assetSummary])
+
+  return (
+    <div className="space-y-6 pb-8">
+      {/* ═══ APP内通知中心 ═══ */}

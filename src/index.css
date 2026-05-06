@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 216 50% 9%;
+    --foreground: 213 30% 95%;
+    --card: 217 48% 13%;
+    --card-foreground: 213 30% 95%;
+    --popover: 217 48% 13%;
+    --popover-foreground: 213 30% 95%;
+    --primary: 217 91% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 43% 19%;
+    --secondary-foreground: 213 30% 95%;
+    --muted: 217 43% 19%;
+    --muted-foreground: 215 16% 62%;
+    --accent: 217 43% 19%;
+    --accent-foreground: 213 30% 95%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 213 50% 24%;
+    --input: 213 50% 24%;
+    --ring: 217 91% 60%;
+    --radius: 0.75rem;
+    --sidebar-background: 217 48% 13%;
+    --sidebar-foreground: 213 30% 95%;
+    --sidebar-primary: 217 91% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217 43% 19%;
+    --sidebar-accent-foreground: 213 30% 95%;
+    --sidebar-border: 213 50% 24%;
+    --sidebar-ring: 217 91% 60%;
+
+    /* Custom color tokens */
+    --navy-deep: #0A1628;
+    --navy-midnight: #111D32;
+    --navy-slate: #1A2A45;
+    --blue-electric: #3B82F6;
+    --blue-bright: #60A5FA;
+    --profit-green: #10B981;
+    --loss-red: #EF4444;
+    --hold-amber: #F59E0B;
+    --ai-purple: #8B5CF6;
+    --alert-orange: #F97316;
+    --text-white: #F1F5F9;
+    --text-muted: #94A3B8;
+    --text-dim: #475569;
+    --border-color: #1E3A5F;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-[#0A1628] text-[#F1F5F9] font-sans antialiased;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0A1628;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1E3A5F;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3B82F6;
+  }
+
+  /* Mobile safe area support */
+  .safe-area-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@layer utilities {
+  .font-mono-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .card-glow {
+    background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.08) 0%, transparent 60%);
+  }
+
+  .hero-gradient {
+    background: linear-gradient(135deg, #0A1628 0%, #1A2A45 50%, #0A1628 100%);
+  }
+
+  .signal-buy-gradient {
+    background: linear-gradient(90deg, #10B981, #34D399);
+  }
+
+  .signal-sell-gradient {
+    background: linear-gradient(90deg, #EF4444, #F87171);
+  }
+
+  /* Mobile touch targets */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Prevent text size adjust on orientation change */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Disable double-tap zoom */
+  button, a, [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* iOS momentum scrolling */
+  .ios-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
