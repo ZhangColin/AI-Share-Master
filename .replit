@@ -32,3 +32,13 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[[ports]]
+localPort = 5001
+externalPort = 3001
+
+[userenv]
+
+[userenv.shared]
+VITE_SUPABASE_URL = "https://svyvdnhronmypyxraxry.supabase.co"
+VITE_SUPABASE_ANON_KEY = "sb_publishable_9Ec8cz7J2bkyIPXNRPb7TA_c7geLbQg"
