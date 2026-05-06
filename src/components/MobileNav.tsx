@@ -26,8 +26,7 @@ export default function MobileNav() {
 
   return (
     <nav
-      className="md:hidden fixed left-0 right-0 z-50 bg-[#111D32]/95 backdrop-blur-xl border-t border-[#1E3A5F]"
-      style={{ bottom: '48px' }} // 向上移动 48px，避开 Kimi 标识
+      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#111D32]/95 backdrop-blur-xl border-t border-[#1E3A5F]"
     >
       <div className="flex items-center justify-around h-14">
         {navItems.map((item) => {
