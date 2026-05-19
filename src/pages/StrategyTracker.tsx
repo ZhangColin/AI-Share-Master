@@ -67,12 +67,11 @@ export default function StrategyTracker() {
     verified: true,
   });
 
-  /* ─── 加载所有跟踪记录（先从云端同步） ─── */
+  /* ─── 从云端同步后加载（仅页面初次打开时调用） ─── */
   const loadTrackings = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
     try {
-      // 1. 先从云端拉取最新数据并解包到本地
       try {
         const { downloadUserData, unbundleUserData } = await import("@/lib/db");
         const cloudBundle = await downloadUserData(userId);
@@ -82,8 +81,6 @@ export default function StrategyTracker() {
       } catch (e) {
         console.warn("[Tracker] cloud sync failed:", e);
       }
-
-      // 2. 从本地读取（此时已包含云端同步下来的数据）
       const all = await getStrategyTrackings(userId);
       setTrackings(all);
     } catch (e) {
@@ -93,9 +90,31 @@ export default function StrategyTracker() {
     }
   }, [userId]);
 
+  /* ─── 本地刷新（本地写操作后调用，不下载云端，避免覆盖未同步的数据） ─── */
+  const refreshFromLocal = useCallback(async () => {
+    if (!userId) return;
+    const all = await getStrategyTrackings(userId);
+    setTrackings(all);
+  }, [userId]);
+
+  /* ─── 页面加载：云同步 + 自动检查到期 ─── */
   useEffect(() => {
-    loadTrackings();
-  }, [loadTrackings]);
+    if (!userId) return;
+    (async () => {
+      await loadTrackings();
+      // 自动检查并处理已到期的跟踪记录，无需用户手动触发
+      try {
+        const { checkMaturedTrackings } = await import("@/lib/strategyTracking");
+        const count = await checkMaturedTrackings(userId);
+        if (count > 0) {
+          const all = await getStrategyTrackings(userId);
+          setTrackings(all);
+        }
+      } catch (e) {
+        console.warn("[Tracker] auto-mature check failed:", e);
+      }
+    })();
+  }, [userId, loadTrackings]);
 
   /* ─── 按状态分组 ─── */
   const { pendingList, maturedList, verifiedList } = useMemo(() => {
@@ -105,15 +124,13 @@ export default function StrategyTracker() {
     return { pendingList: pending, maturedList: matured, verifiedList: verified };
   }, [trackings]);
 
-  /* ─── 策略命中率统计 ─── */
+  /* ─── 策略命中率统计（只统计已归档的 verified 记录） ─── */
   const strategyStats = useMemo(() => {
     const stats = STRATEGY_CONFIG.map((s) => {
       const name = s.name;
-      // 从 verified + matured 中统计
-      const relevant = [...verifiedList, ...maturedList];
       let total = 0;
       let hits = 0;
-      for (const record of relevant) {
+      for (const record of verifiedList) {
         if (record.results && record.results[name]) {
           total++;
           if (record.results[name].hit) hits++;
@@ -128,13 +145,19 @@ export default function StrategyTracker() {
       };
     });
     return stats;
-  }, [verifiedList, maturedList]);
+  }, [verifiedList]);
 
   /* ─── 发起新跟踪 ─── */
   const handleStartTracking = useCallback(async () => {
     if (selectedStocks.size === 0 || !userId || isRunning) return;
 
-    const stocksToTrack = watchlist.filter((w) => selectedStocks.has(w.symbol));
+    // 已有进行中（pending/matured）的股票跳过，避免重复计入统计
+    const activeSymbols = new Set(
+      trackings.filter((t) => t.status === "pending" || t.status === "matured").map((t) => t.symbol)
+    );
+    const stocksToTrack = watchlist.filter(
+      (w) => selectedStocks.has(w.symbol) && !activeSymbols.has(w.symbol)
+    );
     if (stocksToTrack.length === 0) return;
 
     setIsRunning(true);
@@ -171,8 +194,8 @@ export default function StrategyTracker() {
         }
       }
 
-      // 刷新列表
-      await loadTrackings();
+      // 直接读本地，不下载云端（scheduleSync 会在 3s 后上传）
+      await refreshFromLocal();
       setShowNewTracker(false);
       setSelectedStocks(new Set());
     } catch (e) {
@@ -180,9 +203,9 @@ export default function StrategyTracker() {
     } finally {
       setIsRunning(false);
     }
-  }, [selectedStocks, userId, isRunning, watchlist, loadTrackings]);
+  }, [selectedStocks, userId, isRunning, watchlist, trackings, refreshFromLocal]);
 
-  /* ─── 手动刷新到期 ─── */
+  /* ─── 手动刷新到期（写操作后只读本地，避免云端竞态） ─── */
   const handleRefreshMatured = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
@@ -190,31 +213,33 @@ export default function StrategyTracker() {
       const { checkMaturedTrackings } = await import("@/lib/strategyTracking");
       const count = await checkMaturedTrackings(userId);
       console.log(`[Tracker] matured ${count} records`);
-      await loadTrackings();
+      // 直接读本地，不下载云端（scheduleSync 会在 3s 后上传）
+      await refreshFromLocal();
     } catch (e) {
       console.error("[Tracker] refresh failed:", e);
     } finally {
       setLoading(false);
     }
-  }, [userId, loadTrackings]);
+  }, [userId, refreshFromLocal]);
 
-  /* ─── 确认验证 ─── */
+  /* ─── 确认验证归档（写操作后只读本地，避免云端覆盖未同步数据） ─── */
   const handleVerify = useCallback(async (record: StrategyTrackingRecord) => {
     if (!userId || !record.id) return;
     await updateStrategyTracking(userId, record.id, {
       status: "verified",
       verifiedAt: new Date().toISOString(),
     });
-    await loadTrackings();
+    // 不调 loadTrackings（会下载旧的云端数据覆盖本地），直接读本地
+    await refreshFromLocal();
     setDetailRecord(null);
-  }, [userId, loadTrackings]);
+  }, [userId, refreshFromLocal]);
 
   /* ─── 取消跟踪 ─── */
   const handleCancel = useCallback(async (record: StrategyTrackingRecord) => {
     if (!userId || !record.id) return;
     await deleteStrategyTracking(userId, record.id);
-    await loadTrackings();
-  }, [userId, loadTrackings]);
+    await refreshFromLocal();
+  }, [userId, refreshFromLocal]);
 
   /* ─── 切换展开 ─── */
   const toggleSection = (key: keyof typeof expandedSections) => {
@@ -328,10 +353,15 @@ export default function StrategyTracker() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-4">
                       {watchlist.map((w) => {
                         const selected = selectedStocks.has(w.symbol);
+                        const isActive = trackings.some(
+                          (t) => t.symbol === w.symbol && (t.status === "pending" || t.status === "matured")
+                        );
                         return (
                           <button
                             key={w.symbol}
+                            disabled={isActive}
                             onClick={() => {
+                              if (isActive) return;
                               const next = new Set(selectedStocks);
                               if (selected) next.delete(w.symbol);
                               else next.add(w.symbol);
@@ -339,16 +369,19 @@ export default function StrategyTracker() {
                             }}
                             className={cn(
                               "flex items-center gap-2 px-3 py-2 rounded-lg border text-xs transition-all",
-                              selected
+                              isActive
+                                ? "border-[#1E3A5F] bg-[#0A1628] text-[#475569] opacity-50 cursor-not-allowed"
+                                : selected
                                 ? "border-[#3B82F6] bg-[#3B82F6]/10 text-[#F1F5F9]"
                                 : "border-[#1E3A5F] bg-[#0A1628] text-[#94A3B8] hover:border-[#3B82F6]/30"
                             )}
                           >
                             <div className={cn(
-                              "w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors",
-                              selected ? "bg-[#3B82F6] border-[#3B82F6]" : "border-[#475569]"
+                              "w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors flex-shrink-0",
+                              isActive ? "border-[#475569]" : selected ? "bg-[#3B82F6] border-[#3B82F6]" : "border-[#475569]"
                             )}>
-                              {selected && <CheckCircle2 className="w-3 h-3 text-white" />}
+                              {selected && !isActive && <CheckCircle2 className="w-3 h-3 text-white" />}
+                              {isActive && <Timer className="w-2.5 h-2.5 text-[#475569]" />}
                             </div>
                             <span className="truncate">{w.name}</span>
                           </button>
@@ -358,6 +391,9 @@ export default function StrategyTracker() {
                     <div className="flex items-center justify-between">
                       <p className="text-[10px] text-[#475569]">
                         选中 {selectedStocks.size} 只 · 跟踪周期：5个交易日
+                        {trackings.some((t) => t.status === "pending" || t.status === "matured") && (
+                          <span className="ml-1 text-[#F59E0B]">· 灰色股票已有进行中的跟踪</span>
+                        )}
                       </p>
                       <button
                         onClick={handleStartTracking}
