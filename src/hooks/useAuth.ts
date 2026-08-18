@@ -1,11 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  name: string;
-}
+import * as auth from "@/lib/auth";
+import type { AuthUser } from "@/lib/auth";
+export type { AuthUser };
 
 /** 统一导出给各组件使用的认证 Hook */
 export function useAuth() {
@@ -17,59 +13,40 @@ export function useAuth() {
     let mounted = true;
     const init = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user && mounted) {
-          setUser({
-            id: session.user.id,
-            email: session.user.email || "",
-            name: session.user.user_metadata?.name || session.user.email?.split("@")[0] || "用户",
-          });
-        }
+        const { user } = await auth.getSession();
+        if (user && mounted) setUser(user);
       } catch {
-        // Supabase可能不可用，静默失败
+        // 未登录或服务暂时不可用时由 AuthGate 显示登录页
       }
       if (mounted) setIsLoading(false);
     };
     // 延迟100ms初始化，避免阻塞页面渲染
     const timer = setTimeout(init, 100);
     
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      if (session?.user) {
-        setUser({ id: session.user.id, email: session.user.email || "", name: session.user.user_metadata?.name || session.user.email?.split("@")[0] || "用户" });
-      } else {
-        setUser(null);
-      }
+    const unsubscribe = auth.onAuthStateChange((nextUser) => {
+      if (mounted) setUser(nextUser);
     });
 
     return () => {
       mounted = false;
       clearTimeout(timer);
-      listener.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
   /** 注册 */
   const register = useCallback(async (email: string, password: string, name: string) => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name } },
-    });
-    if (error) return { success: false, error: error.message };
-    return { success: true };
+    return auth.register(email, password, name);
   }, []);
 
   /** 登录 */
   const login = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { success: false, error: error.message };
-    return { success: true };
+    return auth.login(email, password);
   }, []);
 
   /** 退出登录 */
   const logout = useCallback(async () => {
-    await supabase.auth.signOut();
+    await auth.logout();
     setUser(null);
   }, []);
 

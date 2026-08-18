@@ -12,9 +12,9 @@ export async function findSettings(unionId: string) {
     });
   if (rows.length === 0) {
     // 首次使用，创建默认设置
-    const [id] = await getDb().insert(settings).values({ unionId }).$returningId();
+    const [row] = await getDb().insert(settings).values({ unionId }).returning({ id: settings.id });
     return getDb().query.settings.findFirst({
-      where: eq(settings.id, id.id),
+      where: eq(settings.id, row.id),
     });
   }
   return rows[0];

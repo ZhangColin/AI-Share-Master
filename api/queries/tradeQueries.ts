@@ -20,8 +20,8 @@ export async function findTradesBySymbol(unionId: string, symbol: string) {
 }
 
 export async function createTrade(data: InsertTradeRecord) {
-  const [id] = await getDb().insert(trades).values(data).$returningId();
-  return findTradeById(id.id);
+  const [row] = await getDb().insert(trades).values(data).returning({ id: trades.id });
+  return findTradeById(row.id);
 }
 
 async function findTradeById(id: number) {

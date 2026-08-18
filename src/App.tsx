@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { HashRouter, useLocation } from '@/lib/router'
-import { supabase } from '@/lib/supabase'
+import * as auth from '@/lib/auth'
 import Layout from './components/Layout'
 import { DataInitializer } from './components/DataInitializer'
 import Dashboard from './pages/Dashboard'
@@ -43,11 +43,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
     }, 5000)
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    auth.getSession().then(({ user }) => {
       if (!mounted) return
       completedRef.current = true
       clearTimeout(timeoutId)
-      if (session?.user) setIsLoggedIn(true)
+      if (user) setIsLoggedIn(true)
       setChecking(false)
     }).catch(() => {
       if (!mounted) return
@@ -57,14 +57,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       setIsLoggedIn(false)
     })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const unsubscribe = auth.onAuthStateChange((user) => {
       if (!mounted) return
-      setIsLoggedIn(!!session?.user)
+      setIsLoggedIn(!!user)
     })
     return () => {
       mounted = false
       clearTimeout(timeoutId)
-      listener.subscription.unsubscribe()
+      unsubscribe()
     }
   }, [])
 

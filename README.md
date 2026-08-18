@@ -1,6 +1,6 @@
 # 智投助手 — 智能股票跟踪与AI信号分析系统
 
-一款面向个人投资者的 A 股跟踪分析工具，融合多策略AI分析引擎，提供实时行情、持仓管理、AI信号追踪、策略验证等功能。数据云端持久化，多端同步。
+一款面向个人投资者的 A 股跟踪分析工具，融合多策略AI分析引擎，提供实时行情、持仓管理、AI信号追踪、策略验证等功能。数据使用 Replit PostgreSQL 云端持久化，多端同步。
 
 ---
 
@@ -31,7 +31,7 @@
 - 自选股管理（含搜索添加）
 - 市场洞察（四大指数 + 行业板块）
 - 实时行情推送
-- 云端数据同步（Supabase）
+- 云端数据同步（Replit PostgreSQL）
 - 管理员页脚编辑
 
 ---
@@ -48,7 +48,7 @@
 | 图表 | Recharts |
 | 状态管理 | Zustand |
 | 本地数据库 | Dexie (IndexedDB) |
-| 云端数据库 | Supabase (PostgreSQL) |
+| 云端数据库 | Replit PostgreSQL |
 | 构建工具 | Vite 7 |
 
 ---
@@ -63,11 +63,11 @@ npm install
 
 ### 2. 配置环境变量
 
-复制 `.env.example` 为 `.env`，填入你的 Supabase 配置：
+Replit 会自动提供 PostgreSQL 数据库连接和会话密钥，无需配置 Supabase：
 
 ```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+DATABASE_URL=provided_by_replit
+SESSION_SECRET=provided_by_replit
 ```
 
 ### 3. 启动开发服务器
@@ -102,7 +102,7 @@ npm run build
 │   ├── lib/               # 工具库
 │   │   ├── db.ts              # Dexie本地数据库 + 云端同步
 │   │   ├── db-types.ts        # 类型定义
-│   │   ├── supabase.ts        # Supabase客户端
+│   │   ├── auth.ts             # Replit PostgreSQL认证客户端
 │   │   ├── strategyTracking.ts # 策略跟踪工具函数
 │   │   ├── bandAnalysis.ts    # 波段分析
 │   │   ├── claudeStrategy.ts  # Claude策略
@@ -125,19 +125,11 @@ npm run build
 
 ## 数据库表（云端）
 
-在 Supabase 中需创建以下表：
+应用首次启动时会自动创建以下 Replit PostgreSQL 数据表：
 
-### user_data
-存储用户全部数据的 JSONB 格式：
-```sql
-CREATE TABLE user_data (
-  id UUID PRIMARY KEY,
-  data JSONB NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-```
-
-完整SQL见 `supabase_user_data.sql`
+- `app_users`：邮箱、密码哈希和用户基本信息
+- `app_sessions`：服务端会话
+- `app_user_data`：用户全部数据的 JSONB 文档
 
 ---
 

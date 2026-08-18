@@ -15,7 +15,7 @@ export async function createUser(data: { unionId: string; name?: string; email?:
     name: data.name ?? null,
     email: data.email ?? null,
     avatar: data.avatar ?? null,
-  }).$returningId();
+  }).returning({ id: users.id });
   const id = result[0]?.id;
   if (!id) return null;
   return findUserByUnionId(data.unionId);

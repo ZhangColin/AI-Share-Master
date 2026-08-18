@@ -16,7 +16,7 @@ const fadeUp = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 } }
 const easeSmooth = [0.16, 1, 0.3, 1] as [number, number, number, number];
 
 /* ═══════════════════════════════════════════════════════════
-   设置页面 — 全部功能真实可用，状态持久化到 Supabase 云端数据库
+   设置页面 — 全部功能真实可用，状态持久化到 Replit PostgreSQL 云端数据库
    AI信号阈值默认80%，数据刷新间隔30秒
    ═══════════════════════════════════════════════════════════ */
 
@@ -621,7 +621,7 @@ export default function Settings() {
               { label: '信号策略', value: '多策略加权：任一AI策略置信度达标即展示' },
               { label: '每日报告', value: '每日16点自选股AI自动分析 + 时间段批量补跑' },
               { label: '策略跟踪', value: '5日到期验证：策略预言 vs 实际走势命中判定' },
-              { label: '数据同步', value: '实时行情 + 云端持久化（Supabase）' },
+              { label: '数据同步', value: '实时行情 + 云端持久化（Replit PostgreSQL）' },
               { label: '智能提醒', value: 'AI信号 / 机会 / 持仓异动 / 价格预警 / 每日摘要' },
             ].map((item) => (
               <div key={item.label} className="flex justify-between py-1.5 border-b border-[#0D1525] last:border-0">

@@ -8,10 +8,10 @@ A股 智能股票跟踪与AI信号分析系统：自选股、持仓、AI信号�
 - Start (prod): `npm start`
 - Typecheck: `npm run check`
 - DB push: `npm run db:push`
-- Required env (see `.env.example`): `APP_ID`, `APP_SECRET`, `DATABASE_URL` (MySQL). Frontend Supabase login also needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (not yet set).
+- Required env: Replit-provided `DATABASE_URL` (PostgreSQL) and `SESSION_SECRET`.
 
 ## Stack
-React 19 + TypeScript + Vite 7, Tailwind 3 + shadcn/ui, Zustand, React Router 7, Dexie (IndexedDB), Supabase (cloud sync), tRPC + Hono backend, Drizzle ORM + MySQL.
+React 19 + TypeScript + Vite 7, Tailwind 3 + shadcn/ui, Zustand, React Router 7, Dexie (IndexedDB), Replit PostgreSQL (cloud sync and auth), Hono backend, Drizzle ORM + PostgreSQL.
 
 ## Where things live
 - `src/` — frontend (pages, components, lib, store, hooks, services)
@@ -27,7 +27,7 @@ React 19 + TypeScript + Vite 7, Tailwind 3 + shadcn/ui, Zustand, React Router 7,
 - Vite configured `host 0.0.0.0`, port 5000, `allowedHosts: true` so Replit's proxied iframe preview works.
 
 ## Gotchas
-- Default `.env` carries Kimi-platform values (TiDB privatelink DSN unreachable from Replit). Replace `DATABASE_URL` and add Supabase vars before publishing.
+- The app uses Replit's managed PostgreSQL `DATABASE_URL`; do not restore the old Kimi/TiDB private-link connection.
 - Always restart "Start application" workflow after changes to `vite.config.ts` or backend code.
 
 ## Pointers

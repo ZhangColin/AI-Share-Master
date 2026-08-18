@@ -19,8 +19,8 @@ export const AUDIT_REPORT = {
     {
       page: "Login",
       features: [
-        { name: "邮箱注册", status: "✅ 真实", detail: "Supabase Auth signUp" },
-        { name: "密码登录", status: "✅ 真实", detail: "Supabase Auth signIn" },
+        { name: "邮箱注册", status: "✅ 真实", detail: "Replit PostgreSQL + 服务端会话" },
+        { name: "密码登录", status: "✅ 真实", detail: "Replit PostgreSQL + scrypt 密码哈希" },
         { name: "自动登录跳转", status: "✅ 真实", detail: "AuthGate门控" },
         { name: "数据导出", status: "✅ 真实", detail: "IndexedDB本地导出JSON" },
         { name: "数据导入", status: "✅ 真实", detail: "IndexedDB本地导入JSON" },
@@ -50,8 +50,8 @@ export const AUDIT_REPORT = {
       features: [
         { name: "5510只A股搜索", status: "✅ 真实", detail: "代码/名称/拼音首字母全维度搜索" },
         { name: "实时行情显示", status: "✅ 真实", detail: "腾讯财经API实时刷新" },
-        { name: "添加自选股", status: "✅ 真实", detail: "云端Supabase同步 + 本地IndexedDB" },
-        { name: "删除自选股", status: "✅ 真实", detail: "云端Supabase同步 + 本地IndexedDB" },
+        { name: "添加自选股", status: "✅ 真实", detail: "云端Replit PostgreSQL同步 + 本地IndexedDB" },
+        { name: "删除自选股", status: "✅ 真实", detail: "云端Replit PostgreSQL同步 + 本地IndexedDB" },
         { name: "排序/筛选", status: "✅ 真实", detail: "前端按价格/涨跌排序" },
         { name: "迷你走势图", status: "✅ 真实", detail: "基于真实K线收盘价（腾讯API）" },
         { name: "网格/列表视图切换", status: "✅ 真实", detail: "前端状态切换" },

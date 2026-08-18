@@ -17,8 +17,8 @@ export async function findPositionBySymbol(unionId: string, symbol: string) {
 }
 
 export async function createPosition(data: InsertPosition) {
-  const [id] = await getDb().insert(positions).values(data).$returningId();
-  return findPositionById(id.id);
+  const [row] = await getDb().insert(positions).values(data).returning({ id: positions.id });
+  return findPositionById(row.id);
 }
 
 async function findPositionById(id: number) {

@@ -22,7 +22,7 @@ import {
   getDailyReports,
   saveDailyReports,
 } from "@/lib/db";
-import { supabase } from "@/lib/supabase";
+import type { UserDataBundle } from "@/lib/db";
 import type {
   WatchlistItem,
   Position,

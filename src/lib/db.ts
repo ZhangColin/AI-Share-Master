@@ -1,5 +1,4 @@
 import Dexie, { type EntityTable } from "dexie";
-import { supabase } from "./supabase";
 import type {
   WatchlistItem,
   Position,
@@ -153,26 +152,25 @@ export async function unbundleUserData(userId: string, bundle: UserDataBundle): 
   if (hasCloudTracking) await db.strategyTracking.bulkAdd(bundle.strategyTracking);
 }
 
-// ═══ 云同步：Supabase 数据库表 ═══
+// ═══ 云同步：Replit PostgreSQL 数据库 ═══
 
 /** 上传用户数据到云端（JSONB），带5秒超时 */
 export async function uploadUserData(userId: string): Promise<boolean> {
   try {
     const bundle = await bundleUserData(userId);
-    const { error } = await withTimeout(
-      supabase
-        .from("user_data")
-        .upsert({
-          id: userId,
-          data: bundle as unknown as Record<string, unknown>,
-          updated_at: new Date().toISOString(),
-        }),
+    const response = await withTimeout(
+      fetch("/api/data", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: bundle }),
+      }),
       5000,
-      { error: { message: "timeout" } } as any
+      null as Response | null,
     );
 
-    if (error) {
-      console.warn("[Cloud] 上传失败:", error.message || error);
+    if (!response || !response.ok) {
+      console.warn("[Cloud] 上传失败:", response?.status || "timeout");
       return false;
     }
     return true;
@@ -185,22 +183,19 @@ export async function uploadUserData(userId: string): Promise<boolean> {
 /** 从云端下载用户数据（JSONB），带5秒超时 */
 export async function downloadUserData(userId: string): Promise<UserDataBundle | null> {
   try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from("user_data")
-        .select("data")
-        .eq("id", userId)
-        .single(),
+    const response = await withTimeout(
+      fetch("/api/data", { credentials: "include" }),
       5000,
-      { data: null, error: { message: "timeout" } } as any
+      null as Response | null,
     );
 
-    if (error || !data) {
-      console.warn("[Cloud] 下载失败:", error?.message || "无数据");
+    if (!response || !response.ok) {
+      console.warn("[Cloud] 下载失败:", response?.status || "timeout");
       return null;
     }
 
-    return data.data as unknown as UserDataBundle;
+    const body = (await response.json()) as { data?: UserDataBundle | null };
+    return body.data ?? null;
   } catch (e) {
     console.warn("[Cloud] 下载异常:", e);
     return null;

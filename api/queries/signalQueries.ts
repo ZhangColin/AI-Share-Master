@@ -20,8 +20,8 @@ export async function findSignalsBySymbol(unionId: string, symbol: string) {
 }
 
 export async function createSignal(data: InsertSignalRecord) {
-  const [id] = await getDb().insert(signals).values(data).$returningId();
-  return findSignalById(id.id);
+  const [row] = await getDb().insert(signals).values(data).returning({ id: signals.id });
+  return findSignalById(row.id);
 }
 
 async function findSignalById(id: number) {

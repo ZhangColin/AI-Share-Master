@@ -17,8 +17,8 @@ export async function findWatchlistBySymbol(unionId: string, symbol: string) {
 }
 
 export async function createWatchlistItem(data: InsertWatchlistItem) {
-  const [id] = await getDb().insert(watchlist).values(data).$returningId();
-  return findWatchlistById(id.id);
+  const [row] = await getDb().insert(watchlist).values(data).returning({ id: watchlist.id });
+  return findWatchlistById(row.id);
 }
 
 async function findWatchlistById(id: number) {

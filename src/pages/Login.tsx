@@ -36,14 +36,14 @@ export default function Login() {
     setLoading(true);
     const result = await register(email.trim(), password, name.trim());
     if (result.success) {
-      // 注册后自动尝试登录（邮箱确认关闭后直接登录成功）
-      await new Promise((r) => setTimeout(r, 500)); // 给Supabase处理时间
+      // 注册后自动尝试登录
+      await new Promise((r) => setTimeout(r, 200));
       const loginResult = await login(email.trim(), password);
       if (loginResult.success) {
         window.location.hash = "/";
         window.location.reload();
       } else if (loginResult.error?.includes("Email not confirmed")) {
-        setError("注册成功！请查收邮箱确认邮件，或联系管理员关闭邮箱确认");
+        setError("注册成功，请直接登录");
         setMode("login");
       } else {
         setError("注册成功，请登录");
@@ -66,7 +66,7 @@ export default function Login() {
           </div>
           <h1 className="text-2xl font-bold">{isRegister ? "创建账号" : "账号登录"}</h1>
           <p className="text-sm text-muted-foreground">
-            {isRegister ? "注册后数据自动同步到云端" : "登录后恢复您的所有数据"}
+            {isRegister ? "注册后数据自动同步到 Replit 云端数据库" : "登录后恢复您的所有数据"}
           </p>
         </div>
 
@@ -145,7 +145,7 @@ export default function Login() {
         </div>
 
         <div className="text-center text-xs text-muted-foreground">
-          数据存储在云端，换设备登录自动同步
+          数据存储在 Replit PostgreSQL，换设备登录自动同步
         </div>
       </div>
     </div>
