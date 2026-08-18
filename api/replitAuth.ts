@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { compareSync as compareBcryptSync } from "bcryptjs";
 import type { Hono } from "hono";
 import { query } from "./postgres";
 
@@ -33,6 +34,9 @@ function hashPassword(password: string): string {
 }
 
 function verifyPassword(password: string, stored: string): boolean {
+  if (/^\$2[aby]\$\d{2}\$/.test(stored)) {
+    return compareBcryptSync(password, stored);
+  }
   const [salt, expectedHex] = stored.split(":");
   if (!salt || !expectedHex) return false;
   const actual = scryptSync(password, salt, 64);
